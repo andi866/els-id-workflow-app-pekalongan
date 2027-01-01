@@ -1,0 +1,17 @@
+{
+  "name": "ELS.ID Kota Pekalongan",
+  "short_name": "ELS Kota PKL",
+  "description": "Alur kerja transaksi ELS.ID Kota Pekalongan",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#E8590C",
+  "lang": "id",
+  "icons": [
+    { "src": "ikon-jalur-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-jalur-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "ikon-jalur-bulat-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

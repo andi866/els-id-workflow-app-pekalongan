@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+
+<title>ELS.ID Kota Pekalongan</title>
+
+<!--
+  PEMBUNGKUS APLIKASI
+
+  Halaman ini isinya hampir kosong: tugasnya cuma memuat aplikasi
+  Apps Script di dalamnya, lalu memberi tahu HP bahwa ini aplikasi
+  yang bisa dipasang.
+
+  Yang didapat dari membungkus seperti ini:
+
+    - ikon sendiri di layar utama, bukan ikon Chrome
+    - tidak ada batang alamat dan tidak ada tulisan
+      "Aplikasi ini dibuat oleh pengguna Google Apps Script"
+    - terbuka seperti aplikasi biasa, bukan seperti situs
+
+  Yang TIDAK berubah: datanya tetap di Google, loginnya tetap sama,
+  dan setiap deploy baru langsung terpakai tanpa memasang ulang.
+-->
+
+<meta name="theme-color" content="#E8590C">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="ELS Kota PKL">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- Sambungan ke Google dibuka lebih dulu, sebelum alamatnya diminta -->
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
+
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="ikon-jalur-192.png">
+<link rel="apple-touch-icon" href="ikon-jalur-192.png">
+
+<style>
+  :root { --brand: #E8590C }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    overflow: hidden;
+    background: #fff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  #app {
+    display: block;
+    border: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Layar pembuka: tokoh laptop kecil dan sapaan. Gaya .lk sama dengan
+     yang di dalam aplikasinya (Styles.html). */
+  #muat {
+    position: fixed; inset: 0; z-index: 10; box-sizing: border-box; padding: 24px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center;
+    background: linear-gradient(155deg, #FFE3C4 0%, #FFF7EE 28%, #F8FBFF 58%, #DCEAFF 100%);
+    transition: opacity .15s ease;
+  }
+  #muat.pergi { opacity: 0; pointer-events: none }
+  #muat .lk { font-size: 13px; margin-bottom: 14px }
+  #muat > b { font-size: 24px; font-weight: 800; letter-spacing: -.03em; color: #1A1D23; max-width: 100%; overflow-wrap: anywhere }
+  #pesan { font-size: 14px; color: #5F6878 }
+  #muat small { position: absolute; left: 0; right: 0; bottom: calc(26px + env(safe-area-inset-bottom)); font-size: 12.5px; font-weight: 650; color: #8A5A3A }
+
+  /* Mengikuti pilihan tampilan di aplikasinya */
+  .gelap, .gelap body { background: #131A28 }
+  .gelap #muat { background: linear-gradient(155deg, #2C2320 0%, #171D2B 32%, #131A28 60%, #14294A 100%) }
+  .gelap #muat > b { color: #F3F6FC }
+  .gelap #pesan, .gelap #muat small { color: #B9C5DC }
+  .gelap .lk-by { background: #000; opacity: .4 }
+
+  /* Tokoh laptop kecil (28 Des). Ukurannya mengikuti font-size, gerakannya
+     hanya transform dan opacity supaya tetap mulus di HP lama. */
+  .lk{position:relative;display:block;width:12em;height:11em;font-size:10px;line-height:0;flex:none}
+  .lk *{position:absolute;display:block;box-sizing:border-box}
+  .lk-by{left:2.6em;bottom:0;width:6.8em;height:1em;border-radius:50%;background:#7A3A12;opacity:.2;animation:lkBy 1.15s infinite}
+  .lk-bd{inset:0 0 .5em;transform-origin:50% 100%;animation:lkBd 1.15s infinite}
+  .lk-ly{left:2em;top:1.7em;width:8em;height:6em;border-radius:1.25em;background:linear-gradient(160deg,#FFA45C,#E8590C)}
+  .lk-ly::before{content:'';position:absolute;inset:.55em;border-radius:.8em;background:#FFF8F0}
+  .lk-al{left:.9em;top:7.35em;width:10.2em;height:1.35em;border-radius:.45em .45em 1em 1em;background:linear-gradient(#FFB77D,#D94E06)}
+  .lk-al::after{content:'';position:absolute;left:3.9em;top:0;width:2.4em;height:.42em;border-radius:0 0 .4em .4em;background:#B84206}
+  .lk-kk{top:8.5em;width:1.5em;height:1.3em;border-radius:.3em .3em .8em .8em;background:#B84206}
+  .lk-kk.a{left:3em}.lk-kk.b{right:3em}
+  .lk-mt{left:4.1em;top:3.55em;width:3.8em;height:1.3em;animation:lkMt 3.4s infinite}
+  .lk-mt i{top:0;width:.95em;height:1.3em;border-radius:50%;background:#2A1B14}
+  .lk-mt i::after{content:'';position:absolute;left:.18em;top:.2em;width:.36em;height:.36em;border-radius:50%;background:#fff}
+  .lk-mt i+i{right:0}
+  .lk-pp{top:4.95em;width:1em;height:.62em;border-radius:50%;background:#FF9E8A;opacity:.75}
+  .lk-pp.a{left:3.15em}.lk-pp.b{right:3.15em}
+  .lk-ml{left:5.4em;top:4.75em;width:1.2em;height:.85em;border-radius:.2em .2em 1em 1em;background:#7E2A12;overflow:hidden}
+  .lk-ml::after{content:'';position:absolute;left:.25em;top:.42em;width:.7em;height:.6em;border-radius:50%;background:#FF7B6B}
+  .lk-tg{top:4.4em;width:.95em;height:2.7em;border-radius:1em;background:#E8590C}
+  .lk-tg.a{left:1.35em;transform-origin:50% 90%;animation:lkTa 1.15s infinite}
+  .lk-tg.b{right:1.35em;transform-origin:50% 90%;animation:lkTb .575s ease-in-out infinite alternate}
+  .lk-bt{width:1.1em;height:1.1em;opacity:0;background:#FFB020;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:lkBt 2.3s infinite}
+  .lk-bt.a{left:.2em;top:1.6em}.lk-bt.b{right:.1em;top:.5em;font-size:1.35em;background:#5AA9FF;animation-delay:.75s}.lk-bt.c{left:1.5em;top:-.6em;font-size:.8em;background:#FF7B6B;animation-delay:1.5s}
+  @keyframes lkBd{0%,100%{transform:scale(1.07,.9);animation-timing-function:cubic-bezier(.2,.7,.4,1)}16%{transform:translateY(-.5em) scale(.96,1.06);animation-timing-function:cubic-bezier(.2,.6,.4,1)}48%{transform:translateY(-2.1em) scale(1);animation-timing-function:cubic-bezier(.6,0,.8,.4)}84%{transform:translateY(0) scale(.98,1.03)}}
+  @keyframes lkBy{0%,100%{transform:scale(1.08);opacity:.24}48%{transform:scale(.62);opacity:.1}84%{transform:scale(1);opacity:.22}}
+  @keyframes lkMt{0%,44%,50%,90%,96%,100%{transform:scaleY(1)}47%,93%{transform:scaleY(.08)}}
+  @keyframes lkTa{0%,100%{transform:rotate(-28deg)}48%{transform:rotate(-62deg)}}
+  @keyframes lkTb{from{transform:rotate(18deg)}to{transform:rotate(58deg)}}
+  @keyframes lkBt{0%,100%{opacity:0;transform:scale(.2) rotate(0)}35%{opacity:1;transform:scale(1) rotate(40deg)}70%{opacity:0;transform:scale(.3) rotate(90deg)}}
+  @media (prefers-reduced-motion:reduce){.lk *{animation:none}.lk-bt{opacity:1}}
+
+  /* Penghubung ke Google, tidak terlihat */
+  #jembatan { position: absolute; left: 0; bottom: 0; width: 1px; height: 1px; border: 0; opacity: 0; pointer-events: none }
+
+  #gagal { display: none; text-align: center; padding: 0 28px }
+  #gagal a { color: var(--brand); font-weight: 700 }
+
+  /* Ketukan pengganti, hanya kalau HP-nya menolak permintaan langsung */
+  #hp-tanya {
+    position: fixed; inset: 0; z-index: 50; padding: 24px;
+    background: rgba(17, 23, 34, .5);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #hp-tanya div {
+    background: #fff; border-radius: 18px; padding: 24px 22px 16px;
+    max-width: 300px; width: 100%; text-align: center;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  #hp-tanya b { font-size: 17px; color: #1A1D23 }
+  #hp-tanya button {
+    border: 0; border-radius: 12px; padding: 14px; font: inherit; font-weight: 700;
+    background: var(--brand); color: #fff; cursor: pointer;
+  }
+  #hp-tanya button.batal { background: none; color: #5B6373; font-weight: 500; padding: 8px }
+
+  /* Kamera untuk membaca SN */
+  #kam { position: fixed; inset: 0; z-index: 40; background: #000; color: #fff; display: flex; flex-direction: column }
+  #kam[hidden] { display: none }
+  #kam header {
+    display: flex; align-items: center; gap: 12px;
+    padding: calc(12px + env(safe-area-inset-top)) 14px 12px; background: #11151C;
+  }
+  #kam header div { flex: 1; min-width: 0 }
+  #kam header b { display: block; font-size: 15px; line-height: 1.3; overflow-wrap: anywhere }
+  #kam header span { font-size: 13px; color: #B9C1CF }
+  #kam button { font: inherit; border: 0; cursor: pointer }
+  #kam .bulat {
+    flex: 0 0 46px; height: 46px; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff;
+    font-size: 22px; line-height: 1; display: grid; place-content: center;
+  }
+  #kam .bulat.on { background: #FFD60A; color: #11151C }
+  #kam .lihat { position: relative; flex: 1; min-height: 0; overflow: hidden }
+  #kam video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+  #kam .garis {
+    position: absolute; left: 7%; right: 7%; top: 50%; height: 130px; margin-top: -65px;
+    border: 3px solid rgba(255, 255, 255, .85); border-radius: 16px; box-shadow: 0 0 0 2000px rgba(0, 0, 0, .35);
+  }
+  #kam .garis.ok { border-color: #30D158 }
+  #kam footer {
+    padding: 14px 14px calc(16px + env(safe-area-inset-bottom)); background: #11151C;
+    min-height: 118px; max-height: 42vh; overflow: auto;
+  }
+  #kam footer p { margin: 0 0 10px; font-size: 14px; line-height: 1.4 }
+  #kam footer p.salah { color: #FF9F8F }
+  #kam footer p.ok { color: #5BE584 }
+  #kam footer p.awas { color: #FFC861 }
+  #kam footer p.ok, #kam footer p.awas { font-size: 17px; font-weight: 700; overflow-wrap: anywhere }
+  #kam .kode button {
+    display: block; width: 100%; margin-bottom: 8px; padding: 13px 14px; border-radius: 12px; text-align: left;
+    background: #fff; color: #11151C; font-size: 16px; font-weight: 700; overflow-wrap: anywhere;
+  }
+</style>
+</head>
+<body>
+<script>
+// Tema sama dengan aplikasinya sejak layar muat (otomatis: malam jam 18 sampai 4)
+try {
+  var tema = localStorage.getItem('pkl:els_tema'), jam = new Date().getHours();
+  if (tema === 'gelap' || (tema !== 'terang' && (jam >= 18 || jam < 4))) {
+    document.documentElement.classList.add('gelap');
+  }
+} catch (e) {}
+</script>
+
+<div id="muat">
+  <div class="lk" aria-hidden="true"><i class="lk-by"></i><div class="lk-bd"><i class="lk-kk a"></i><i class="lk-kk b"></i><i class="lk-tg a"></i><i class="lk-tg b"></i><i class="lk-ly"></i><i class="lk-al"></i><div class="lk-mt"><i></i><i></i></div><i class="lk-pp a"></i><i class="lk-pp b"></i><i class="lk-ml"></i></div><i class="lk-bt a"></i><i class="lk-bt b"></i><i class="lk-bt c"></i></div>
+  <b id="sapa">Halo!</b>
+  <span id="pesan">Sebentar, ya. Hampir siap.</span>
+  <small>ELS.ID Kota Pekalongan</small>
+
+  <div id="gagal">
+    <p style="color:#71798A;font-size:13px;line-height:1.5">
+      Aplikasi lama dimuat. Pastikan HP tersambung internet, lalu tutup
+      dan buka lagi.
+    </p>
+    <p id="alasan" style="color:#C62828;font-size:12px;line-height:1.5"></p>
+    <a id="buka-langsung" href="#" target="_blank">Buka lewat browser</a>
+  </div>
+</div>
+
+<script>
+/* Nama depan dititipkan aplikasinya, dan dibuang saat keluar. Dipasang sebagai teks. */
+(function () {
+  var jam = new Date().getHours(), nama = '';
+  try { nama = String(JSON.parse(localStorage.getItem('pkl:els_kerangka')).p || ''); } catch (e) {}
+  if (nama) document.getElementById('sapa').textContent = 'Halo, ' + nama + '!';
+  document.getElementById('pesan').textContent = 'Selamat ' +
+    (jam >= 4 && jam < 11 ? 'pagi' : jam >= 11 && jam < 15 ? 'siang' : jam >= 15 && jam < 18 ? 'sore' : 'malam') + '.';
+})();
+</script>
+
+<div id="kam" role="dialog" aria-label="Kamera SN" hidden>
+  <header>
+    <div><b></b><span></span></div>
+    <button class="bulat lampu" aria-label="Lampu" hidden>☀</button>
+    <button class="bulat tutup" aria-label="Tutup kamera">✕</button>
+  </header>
+  <div class="lihat"><video playsinline muted autoplay></video><div class="garis"></div></div>
+  <footer><p></p><div class="kode"></div></footer>
+</div>
+
+<iframe id="app" title="ELS.ID Kota Pekalongan"
+        allow="clipboard-write *; autoplay *"></iframe>
+
+<script>
+/* ============================================================
+   ALAMAT APLIKASI
+
+   Ganti baris di bawah dengan alamat /exec dari deploy Apps
+   Script. Ambil dari Apps Script → Deploy → Kelola deployment →
+   salin URL Web app.
+
+   Alamatnya berakhiran /exec, bukan /dev. Yang /dev hanya bisa
+   dibuka oleh pemilik skripnya sendiri.
+   ============================================================ */
+var ALAMAT = 'https://script.google.com/macros/s/AKfycbx3gBARmQTqNWA7wxIRNLMTe1Rrz9zE5oFXSh69dLBTBnIuV3EigXIDWpaodtsQ6X9K/exec';
+
+(function () {
+  var bingkai = document.getElementById('app');
+  var muat = document.getElementById('muat');
+  var gagal = document.getElementById('gagal');
+  var pesan = document.getElementById('pesan');
+
+  document.getElementById('buka-langsung').href = ALAMAT;
+
+  if (ALAMAT.indexOf('GANTI_DENGAN') === 0) {
+    pesan.textContent = 'Alamat aplikasi belum diisi di index.html';
+    return;
+  }
+
+  /* ============================================================
+     APLIKASI DIBUKA DARI PERANGKAT (29 Des)
+
+     Dulu setiap dibuka, seluruh halaman aplikasi diunduh lagi dari
+     Google: 3 sampai 5 detik. Sekarang halamannya disimpan di sini
+     (Cache "pkl-app") dan langsung ditampilkan. Google hanya dibuka
+     sebagai penghubung data, di bingkai kecil yang tidak terlihat.
+
+     - Yang disimpan hanya kodenya, tidak ada data pesanan di dalamnya.
+     - Aplikasinya berjalan di bingkai tertutup (sandbox, tanpa
+       allow-same-origin): tidak bisa membaca simpanan halaman ini,
+       persis seperti saat dibuka dari Google.
+     - Ada kode baru: diambil di belakang, lalu aplikasinya diberi tahu.
+     - Kalau gagal tampil dalam 6 detik: simpanannya dibuang dan
+       aplikasinya dibuka dari Google seperti dulu.
+     ============================================================ */
+  var TANDA = 'pklk_tanda', MATI = 'pklk_mati', ISI = './aplikasi';
+  var tampil = false;                      // layar pertama aplikasinya sudah tergambar
+
+  function ingat(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(k) || '';
+      if (v === '') localStorage.removeItem(k); else localStorage.setItem(k, v);
+    } catch (e) {}
+    return '';
+  }
+
+  /* Dipasang di depan kode aplikasinya: google.script.run diteruskan ke sini */
+  function penerus() {
+    var n = 0, tunggu = {};
+    window.addEventListener('message', function (e) {
+      var d = e.data;
+      if (e.source !== window.top || !d || d.els !== 'rpc-jawab' || !tunggu[d.n]) return;
+      var x = tunggu[d.n];
+      delete tunggu[d.n];
+      if (d.ok) { if (x.ya) x.ya(d.v); } else if (x.tidak) x.tidak(new Error(d.v));
+    });
+    var buat = function (ya, tidak) {
+      return new Proxy({}, { get: function (_, k) {
+        if (k === 'withSuccessHandler') return function (f) { return buat(f, tidak); };
+        if (k === 'withFailureHandler') return function (f) { return buat(ya, f); };
+        return function (p) {
+          tunggu[++n] = { ya: ya, tidak: tidak };
+          window.top.postMessage({ els: 'rpc', n: n, f: String(k), p: p }, '*');
+        };
+      } });
+    };
+    window.google = { script: { run: buat() } };
+  }
+
+  function bingkaiBaru() {
+    var b = document.createElement('iframe');
+    b.id = 'app';
+    b.title = 'ELS.ID Kota Pekalongan';
+    b.allow = 'clipboard-write *; autoplay *';
+    b.addEventListener('load', function () { if (b === bingkai) b.dataset.siap = '1'; });
+    return b;
+  }
+  function gantiBingkai(b) {
+    var lama = bingkai;
+    bingkai = b;
+    lama.parentNode.replaceChild(b, lama);
+  }
+
+  function dariGoogle(baru) {
+    Kilat.nyala = false;
+    var b = bingkaiBaru();
+    b.src = ALAMAT;
+    gantiBingkai(b);
+    if (baru) Jembatan.lepas();
+  }
+
+  var Kilat = {
+    nyala: false, pakai: '',               // pakai = tanda kode yang sedang tampil
+
+    simpanan: function () {
+      if (!window.caches || !ingat(TANDA) || Date.now() - Number(ingat(MATI) || 0) < 86400000) return Promise.resolve('');
+      return caches.open('pkl-app').then(function (c) { return c.match(ISI); })
+        .then(function (r) { return r ? r.text() : ''; }).catch(function () { return ''; })
+        .then(function (html) { if (!html) ingat(TANDA, ''); return html; });      // simpanannya hilang: disiapkan lagi nanti
+    },
+
+    pasang: function (html) {
+      var b = bingkaiBaru();
+      b.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups ' +
+        'allow-popups-to-escape-sandbox allow-downloads allow-top-navigation-by-user-activation');
+      b.srcdoc = html.replace('<head>', '<head><script>(' + penerus + ')()<\/script>');
+      Kilat.nyala = true;
+      Kilat.pakai = ingat(TANDA);
+      gantiBingkai(b);
+    },
+
+    buang: function () {
+      ingat(TANDA, '');
+      try { caches.delete('pkl-app'); } catch (e) {}
+    },
+
+    /** Mencocokkan kode yang tersimpan dengan yang di server; true kalau ada yang lebih baru dari yang tampil */
+    cocokkan: function (tanda) {
+      if (tanda === '') { Kilat.buang(); return Promise.resolve(false); }      // dimatikan dari Pengaturan
+      if (tanda && tanda === ingat(TANDA)) return Promise.resolve(tanda !== Kilat.pakai);
+      if (!window.caches) return Promise.resolve(false);
+      return Jembatan.minta('apiKodeApp', { punya: ingat(TANDA) }).then(function (raw) {
+        var r = JSON.parse(raw), d = r.ok && r.data;
+        if (!d) throw new Error(r.message);
+        if (!d.html) return !!d.tanda && d.tanda !== Kilat.pakai;      // sudah tersimpan dari tab lain
+        if (d.html.indexOf('App.start()') < 0) throw new Error('isi tidak utuh');
+        return caches.open('pkl-app').then(function (c) {
+          return c.put(ISI, new Response(d.html, { headers: { 'Content-Type': 'text/html; charset=utf-8' } }));
+        }).then(function () { ingat(TANDA, d.tanda); return true; });
+      });
+    }
+  };
+
+  /* Bingkai kecil milik Google: hanya di sana fungsi server bisa dipanggil */
+  var Jembatan = {
+    el: null, jendela: null, asal: '', siap: false, no: 0, jalan: {}, antre: [], coba: null,
+
+    buka: function () {
+      var J = Jembatan;
+      J.lepas();
+      J.el = document.createElement('iframe');
+      J.el.id = 'jembatan';
+      J.el.title = 'Penghubung';
+      J.el.setAttribute('aria-hidden', 'true');
+      J.el.tabIndex = -1;
+      J.el.src = ALAMAT + '?jembatan=1';
+      document.body.appendChild(J.el);
+      // Google kadang menggantung halamannya: dibuka ulang, yang belum terkirim tetap menunggu
+      J.coba = setTimeout(function () { if (!J.siap) J.buka(); }, 9000);
+    },
+
+    lepas: function () {
+      var J = Jembatan;
+      clearTimeout(J.coba);
+      if (J.el) J.el.remove();
+      J.el = J.jendela = null;
+      J.siap = false;
+    },
+
+    terima: function (e, d) {
+      var J = Jembatan;
+      if (d.els === 'jembatan') {
+        clearTimeout(J.coba);
+        J.jendela = e.source; J.asal = e.origin; J.siap = true;
+        J.antre.splice(0).forEach(J.kirim);
+        Kilat.cocokkan(d.tanda).then(function (baru) {
+          if (Kilat.nyala) { if (baru) kirim({ els: 'kode-siap' }); }
+          else J.lepas();                                    // hanya menyiapkan untuk pembukaan berikutnya
+        }).catch(function () { if (!Kilat.nyala) J.lepas(); });
+        return;
+      }
+      if (d.els !== 'rpc-jawab' || !J.jalan[d.n]) return;
+      var x = J.jalan[d.n];
+      delete J.jalan[d.n];
+      x.jawab(d.ok, d.v);
+    },
+
+    panggil: function (f, p, jawab) {
+      var J = Jembatan, x = { n: ++J.no, f: f, p: p, jawab: jawab };
+      if (J.siap) return J.kirim(x);
+      J.antre.push(x);
+      setTimeout(function () {
+        var i = J.antre.indexOf(x);
+        if (i < 0) return;
+        J.antre.splice(i, 1);                                // belum pernah terkirim, jadi aman diulang
+        jawab(false, 'Belum tersambung ke server. Cek internet, lalu coba lagi.');
+      }, 30000);
+    },
+    kirim: function (x) {
+      var J = Jembatan;
+      J.jalan[x.n] = x;
+      J.jendela.postMessage({ els: 'rpc', n: x.n, f: x.f, p: x.p }, J.asal);
+    },
+    minta: function (f, p) {
+      return new Promise(function (ya, tidak) {
+        Jembatan.panggil(f, p, function (ok, v) { if (ok) ya(v); else tidak(new Error(v)); });
+      });
+    }
+  };
+
+  Kilat.simpanan().then(function (html) {
+    if (!html) return dariGoogle();
+    Jembatan.buka();
+    Kilat.pasang(html);
+    setTimeout(function () {
+      if (tampil) return;
+      ingat(MATI, String(Date.now()));
+      Kilat.buang();
+      dariGoogle(true);
+    }, 6000);
+  });
+
+  /*
+   * Layar muat disingkirkan setelah isinya tampil.
+   *
+   * Ditunggu sebentar setelah iframe selesai, karena aplikasinya
+   * masih menggambar isinya sendiri — kalau langsung disingkirkan,
+   * yang terlihat layar putih kosong sesaat.
+   */
+  function singkirkanMuat() {
+    if (muat.classList.contains('pergi')) return;
+    muat.classList.add('pergi');
+    setTimeout(function () { muat.style.display = 'none'; }, 250);
+  }
+
+  /*
+   * (19 Des) Layar muat TIDAK lagi disingkirkan saat bingkai selesai
+   * dimuat.
+   *
+   * "Selesai dimuat" di sini hanya halaman luar milik Google; aplikasi
+   * di dalamnya belum tampil. Akibatnya tim melihat layar muat, lalu
+   * putih kosong, lalu layar muat milik aplikasi: dua kali.
+   *
+   * Sekarang layar ini menunggu pesan { els: 'siap' } dari aplikasi,
+   * yang dikirim begitu layar pertamanya (login, beranda, atau pesan
+   * galat) benar-benar tergambar. Jadi cukup satu layar muat dari
+   * awal sampai aplikasinya tampil.
+   *
+   * Jaring pengaman: paling lama 12 detik, supaya layar ini tidak
+   * pernah menutupi aplikasi selamanya.
+   */
+  setTimeout(singkirkanMuat, 12000);
+
+  // Google sedang lambat: kalimatnya berganti, supaya tidak dikira macet
+  setTimeout(function () { pesan.textContent = 'Masih menyambungkan. Sebentar lagi, ya.'; }, 6000);
+
+  // Kalau lebih dari 20 detik belum tampil juga, beri jalan keluar
+  setTimeout(function () {
+    if (bingkai.dataset.siap === '1') return;
+    pesan.textContent = 'Aplikasi lama dimuat';
+    gagal.style.display = 'block';
+    muat.classList.remove('pergi');
+    muat.style.display = 'flex';
+
+    /*
+     * Alasan yang paling mungkin, supaya tidak perlu menebak.
+     *
+     * Dua kesalahan ini yang hampir selalu terjadi saat pertama
+     * memasang, dan keduanya tidak kelihatan dari layar putih.
+     */
+    var a = document.getElementById('alasan');
+    if (ALAMAT.indexOf('/exec') < 0) {
+      a.textContent = 'Alamatnya tidak berakhiran /exec — yang /dev ' +
+        'hanya bisa dibuka pemilik skripnya.';
+    } else {
+      a.textContent = 'Kemungkinan deploy Apps Script belum disetel ' +
+        'Who has access: Anyone.';
+    }
+  }, 20000);
+
+  /* ============================================================
+     PENITIPAN SIMPANAN
+
+     Aplikasi di dalam bingkai milik Google, pembungkus ini milik
+     kita. Bagi peramban keduanya dua tempat berbeda — dan Safari
+     di iPhone menghapus simpanan milik bingkai di dalam setiap
+     kali aplikasinya ditutup.
+
+     Itu sebabnya iPhone selalu diminta login ulang sementara
+     Android tidak.
+
+     Jadi simpanannya dititipkan ke sini. Yang dititipkan hanya
+     token login dan pengaturan kecil milik perangkat — tidak ada
+     data transaksi, tidak ada PIN.
+
+     Hanya aplikasi di dalam bingkai kita yang dilayani: halaman lain
+     yang membuka alamat ini tidak bisa meminta simpanannya.
+     ============================================================ */
+  function dariBingkai(w, b) {
+    for (var i = 0; b && w && i < 5; i++) {
+      if (w === b.contentWindow) return true;
+      if (w === w.parent) return false;
+      w = w.parent;
+    }
+    return false;
+  }
+
+  /*
+   * Pembungkus Purwokerto ada di situs yang sama (andi866.github.io), jadi simpanan
+   * browsernya dipakai bersama. Semua nama di sini diberi awalan sendiri: 'pkl:' untuk
+   * titipan aplikasi, pklk_, pklhp_, cache pkl-app dan pkl-workflow-. Jangan disamakan
+   * dengan milik Purwokerto: login kedua cabang akan tertukar.
+   */
+  var DEPAN = 'pkl:';
+
+  function simpanan() {
+    var isi = {};
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (k && k.indexOf(DEPAN + 'els_') === 0) isi[k.slice(DEPAN.length)] = localStorage.getItem(k);
+    }
+    return { els: 'data', data: isi, sidik: bisaHp, kamera: Kamera.bisa, kilat: Kilat.nyala };
+  }
+  window.addEventListener('message', function (e) {
+    var d = e.data;
+    if (!d || !d.els) return;
+    if (dariBingkai(e.source, Jembatan.el)) return Jembatan.terima(e, d);
+    if (!dariBingkai(e.source, bingkai)) return;
+
+    // Aplikasi sudah menggambar layar pertamanya
+    if (d.els === 'siap') {
+      singkirkanMuat();
+      // Dibuka dari Google: kodenya disimpan untuk pembukaan berikutnya, sesudah orangnya mulai bekerja
+      if (!tampil && !Kilat.nyala && window.caches) setTimeout(function () { if (!Kilat.nyala) Jembatan.buka(); }, 7000);
+      tampil = true;
+      return;
+    }
+    if (d.els === 'rpc') {
+      var dari = e.source;
+      Jembatan.panggil(d.f, d.p, function (ok, v) {
+        try { dari.postMessage({ els: 'rpc-jawab', n: d.n, ok: ok, v: v }, '*'); } catch (er) {}
+      });
+      return;
+    }
+
+    // Diingat supaya jawabannya sampai ke lapisan yang benar
+    penanya = e.source;
+    asal = e.origin;
+
+    try {
+      if (d.els === 'ambil') {
+        kirim(simpanan());
+        return;
+      }
+
+      if (d.els === 'simpan' && d.k) { localStorage.setItem(DEPAN + d.k, d.v); return; }
+      if (d.els === 'hapus' && d.k) { localStorage.removeItem(DEPAN + d.k); return; }
+
+      if (d.els === 'kode-cari') {
+        Kilat.cocokkan().then(function (ada) { kirim({ els: ada ? 'kode-siap' : 'kode-gagal' }); },
+          function () { kirim({ els: 'kode-gagal' }); });
+        return;
+      }
+      if (d.els === 'muat-ulang') {
+        Kilat.simpanan().then(function (html) { if (html) Kilat.pasang(html); else location.reload(); });
+        return;
+      }
+
+      if (HP[d.els]) HP[d.els](d);
+    } catch (err) {}
+  });
+
+  /*
+   * Jawaban dikirim ke yang bertanya, bukan ke bingkai terluar:
+   * aplikasinya dua lapis di dalam (bingkai Google, lalu aplikasinya).
+   */
+  var penanya = null, asal = '';
+
+  function kirim(isi) {
+    if (penanya) penanya.postMessage(isi, asal === 'null' ? '*' : asal);
+  }
+
+  /* ============================================================
+     SIDIK JARI / FACE ID (25 Des)
+
+     Dikerjakan di sini karena HP menolak permintaan dari dalam
+     bingkai, dan kuncinya terikat pada alamat halaman ini.
+
+       hp-daftar   mendaftarkan HP ini lewat pengaman bawaannya
+       hp-simpan   menitipkan kunci acak dari server
+       hp-buka     memeriksa orangnya, lalu mengeluarkan kunci itu
+       hp-lepas    melupakan semuanya
+
+     Kunci dan nomor daftarnya sengaja tidak berawalan "pkl:", jadi
+     tidak pernah ikut terkirim bersama simpanan biasa.
+     ============================================================ */
+  var KUNCI = 'pklhp_kunci', NOMOR = 'pklhp_nomor';
+
+  var bisaHp = false;
+  try {
+    PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()
+      .then(function (ya) { bisaHp = ya === true; }, function () {});
+  } catch (e) {}
+
+  function acak(n) { return crypto.getRandomValues(new Uint8Array(n)); }
+
+  /*
+   * Diminta langsung, tanpa tombol tambahan. Ketukan di dalam aplikasi
+   * sudah dihitung sebagai ketukan di sini. HP yang tetap menolak
+   * menjawab seketika, sebelum layar pengamannya sempat tampil; untuk
+   * itu saja diberi satu tombol. Membatalkan tidak memunculkan apa pun.
+   */
+  function mintaHp(jenis, minta, otomatis, berhasil) {
+    var gagal = function (e) {
+      kirim({ els: jenis + '-hasil', ok: false,
+        kode: e && (e.name === 'NotAllowedError' || e.name === 'AbortError') ? 'BATAL' : 'HP' });
+    };
+    var mulai = Date.now();
+    minta().then(berhasil).catch(function (e) {
+      if (otomatis || !e || e.name !== 'NotAllowedError' || Date.now() - mulai > 700) return gagal(e);
+
+      var box = document.createElement('div');
+      box.id = 'hp-tanya';
+      box.innerHTML = '<div><b>Satu ketukan lagi</b><button class="ok">Lanjutkan</button>' +
+        '<button class="batal">Batal</button></div>';
+      document.body.appendChild(box);
+      box.querySelector('.ok').onclick = function () { box.remove(); minta().then(berhasil).catch(gagal); };
+      box.querySelector('.batal').onclick = function () { box.remove(); gagal(e); };
+    });
+  }
+
+  var HP = {
+    'hp-daftar': function (d) {
+      mintaHp('hp-daftar', function () {
+        return navigator.credentials.create({ publicKey: {
+          challenge: acak(32),
+          rp: { name: 'ELS.ID Kota Pekalongan' },
+          // Nomor akunnya tetap, jadi mendaftar ulang menggantikan yang lama
+          user: { id: new TextEncoder().encode('els-pkl-' + d.id), name: String(d.nama), displayName: String(d.tampil || d.nama) },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+          authenticatorSelection: {
+            authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged'
+          },
+          timeout: 60000,
+          attestation: 'none'
+        } });
+      }, false, function (cred) {
+        localStorage.removeItem(KUNCI);
+        localStorage.setItem(NOMOR, btoa(String.fromCharCode.apply(null, new Uint8Array(cred.rawId))));
+        kirim({ els: 'hp-daftar-hasil', ok: true });
+      });
+    },
+
+    'hp-simpan': function (d) {
+      localStorage.setItem(KUNCI, String(d.kunci));
+      kirim({ els: 'hp-simpan-hasil', ok: true });
+    },
+
+    'hp-buka': function (d) {
+      var nomor = localStorage.getItem(NOMOR), kunci = localStorage.getItem(KUNCI);
+      if (!nomor || !kunci) return kirim({ els: 'hp-buka-hasil', ok: false, kode: 'HP' });
+
+      mintaHp('hp-buka', function () {
+        return navigator.credentials.get({ publicKey: {
+          challenge: acak(32),
+          allowCredentials: [{
+            type: 'public-key', transports: ['internal'],
+            id: Uint8Array.from(atob(nomor), function (c) { return c.charCodeAt(0); })
+          }],
+          userVerification: 'required',
+          timeout: 60000
+        } });
+      }, d.otomatis, function () { kirim({ els: 'hp-buka-hasil', ok: true, kunci: kunci }); });
+    },
+
+    'hp-lepas': function () {
+      localStorage.removeItem(KUNCI);
+      localStorage.removeItem(NOMOR);
+      kirim({ els: 'hp-lepas-hasil', ok: true });
+    }
+  };
+
+  /* ============================================================
+     KAMERA SN (26 Des)
+
+     Google tidak mengizinkan kamera di dalam bingkainya, jadi
+     kameranya jalan di sini dan hanya teks barcode yang dikirim.
+     Gambarnya tidak disimpan dan tidak dikirim ke mana pun.
+
+       kamera-buka   { judul, sub, tahu: [SN dikenal], bukan: [kode barang], langsung }
+       kamera-kode   ke aplikasi: satu SN
+       kamera-jawab  { ok, judul, sub, pesan, selesai, awas, tahan (ms) }
+       kamera-tutup  ke dua arah
+
+     Satu dus memuat beberapa barcode. SN yang dikenal langsung masuk;
+     selain itu orangnya yang memilih.
+     ============================================================ */
+  var Kamera = {
+    bisa: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+    JENIS: ['code_128', 'code_39', 'code_93', 'qr_code', 'data_matrix'],
+    el: document.getElementById('kam'), giliran: 0,
+
+    q: function (s) { return Kamera.el.querySelector(s); },
+
+    pembaca: function () {
+      var K = Kamera;
+      if (!K._baca) {
+        K._baca = (window.BarcodeDetector ? BarcodeDetector.getSupportedFormats() : Promise.resolve([]))
+          .catch(function () { return []; })
+          .then(function (ada) {
+            var jenis = K.JENIS.filter(function (x) { return ada.indexOf(x) >= 0; });
+            if (jenis.indexOf('code_128') >= 0) return new BarcodeDetector({ formats: jenis });
+            // HP tanpa pembaca bawaan (iPhone): pembacanya diambil dari sini, sekali
+            return new Promise(function (ok, gagal) {
+              var s = document.createElement('script');
+              s.src = 'pindai/baca.js'; s.onload = ok; s.onerror = gagal;
+              document.head.appendChild(s);
+            }).then(function () {
+              BarcodeDetectionAPI.setZXingModuleOverrides({ locateFile: function () { return 'pindai/baca.wasm'; } });
+              return new BarcodeDetectionAPI.BarcodeDetector({ formats: K.JENIS });
+            });
+          });
+        K._baca.catch(function () { K._baca = null; });
+      }
+      return K._baca;
+    },
+
+    buka: function (d) {
+      var K = Kamera, no = ++K.giliran;
+      K.d = { tahu: d.tahu || [], bukan: d.bukan || [], langsung: !!d.langsung };
+      K.sudah = {}; K.pilihan = []; K.tunggu = false;
+      K.tulis(d);
+      K.pesan('Membuka kamera…');
+      K.gambar();
+      K.el.hidden = false;
+      K.matikan();
+
+      navigator.mediaDevices.getUserMedia({ audio: false, video: {
+        facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }
+      } }).then(function (alir) {
+        if (no !== K.giliran) return alir.getTracks().forEach(function (t) { t.stop(); });
+        K.alir = alir;
+        var jalur = alir.getVideoTracks()[0], mampu = jalur.getCapabilities ? jalur.getCapabilities() : {};
+        K.q('.lampu').hidden = !mampu.torch;
+        K.q('.lampu').classList.remove('on');
+        if ((mampu.focusMode || []).indexOf('continuous') >= 0) {
+          jalur.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(function () {});
+        }
+        var v = K.q('video');
+        v.srcObject = alir;
+        return Promise.all([K.pembaca(), v.play()]).then(function (x) {
+          if (no !== K.giliran) return;
+          K.pesan('Arahkan kotak ke barcode SN.');
+          K.baca(x[0], v, no);
+        });
+      }).catch(function (e) {
+        if (no !== K.giliran) return;
+        K.tutup();
+        kirim({ els: 'kamera-gagal', kode: e && e.name === 'NotAllowedError' ? 'IZIN' : 'KAMERA' });
+      });
+    },
+
+    baca: function (pembaca, v, no) {
+      var K = Kamera;
+      if (no !== K.giliran) return;
+      var lagi = function () { setTimeout(function () { K.baca(pembaca, v, no); }, 90); };
+      if (K.tunggu || v.readyState < 2 || document.hidden) return lagi();
+      pembaca.detect(v).then(function (h) {
+        if (no === K.giliran && !K.tunggu) K.saring(h.map(function (x) { return x.rawValue; }));
+      }).catch(function () {}).then(lagi);
+    },
+
+    /** SN dikenal di dalam satu barcode: sama persis, atau terselip di antara kode lain */
+    kenal: function (t) {
+      var K = Kamera, ada = '';
+      if (K.d.tahu.indexOf(t) >= 0) return t;
+      K.d.tahu.forEach(function (s) { if (s.length >= 6 && s.length > ada.length && t.indexOf(s) >= 0) ada = s; });
+      return ada;
+    },
+
+    saring: function (daftar) {
+      var K = Kamera, kenal = [], lain = [];
+      daftar.forEach(function (x) {
+        var t = String(x || '').trim().toUpperCase(), k = K.kenal(t);
+        if (k) { if (kenal.indexOf(k) < 0) kenal.push(k); return; }
+        t = t.replace(/^\(?S\/?N\)?\s*[:=]\s*/, '');
+        if (/^[A-Z0-9][A-Z0-9\-\/.]{4,39}$/.test(t) && K.d.bukan.indexOf(t) < 0 && lain.indexOf(t) < 0) lain.push(t);
+      });
+      kenal = kenal.filter(function (t) { return !K.sudah[t]; });
+      lain = lain.filter(function (t) { return !K.sudah[t]; });
+
+      if (kenal.length === 1) return K.pakai(kenal[0]);
+      if (K.d.langsung && !kenal.length && lain.length === 1) return K.pakai(lain[0]);
+      var baru = kenal.concat(lain).filter(function (t) { return K.pilihan.indexOf(t) < 0; });
+      if (!baru.length) return;
+      K.pilihan = baru.concat(K.pilihan).slice(0, 6);
+      K.pesan('Ketuk yang merupakan SN:');
+      K.gambar();
+    },
+
+    pakai: function (sn) {
+      var K = Kamera;
+      K.tunggu = true; K.sudah[sn] = true;
+      try { navigator.vibrate(60); } catch (e) {}
+      kirim({ els: 'kamera-kode', sn: sn });
+    },
+
+    jawab: function (d) {
+      var K = Kamera, no = K.giliran;
+      if (K.el.hidden) return;
+      K.tulis(d);
+      K.pilihan = [];
+      K.gambar();
+      K.pesan(d.pesan || '', !d.ok ? 'salah' : d.awas ? 'awas' : 'ok');
+      K.q('.garis').classList.toggle('ok', !!d.ok);
+      setTimeout(function () {
+        if (no !== K.giliran) return;
+        K.q('.garis').classList.remove('ok');
+        if (d.selesai) K.tutup(); else K.tunggu = false;
+      }, d.ok ? Math.min(Number(d.tahan) || 700, 4000) : 1500);
+    },
+
+    tulis: function (d) {
+      if (d.judul !== undefined) Kamera.q('header b').textContent = d.judul;
+      if (d.sub !== undefined) Kamera.q('header span').textContent = d.sub;
+    },
+    pesan: function (t, kelas) { var p = Kamera.q('footer p'); p.textContent = t; p.className = kelas || ''; },
+
+    gambar: function () {
+      var w = Kamera.q('.kode');
+      w.textContent = '';
+      Kamera.pilihan.forEach(function (t) {
+        var b = document.createElement('button');
+        b.textContent = t;
+        b.onclick = function () { if (!Kamera.tunggu) Kamera.pakai(t); };
+        w.appendChild(b);
+      });
+    },
+
+    matikan: function () {
+      if (Kamera.alir) Kamera.alir.getTracks().forEach(function (t) { t.stop(); });
+      Kamera.alir = null;
+      Kamera.q('video').srcObject = null;
+    },
+    tutup: function () { Kamera.giliran++; Kamera.matikan(); Kamera.el.hidden = true; }
+  };
+
+  Kamera.q('.tutup').onclick = function () { Kamera.tutup(); kirim({ els: 'kamera-tutup' }); };
+  Kamera.q('.lampu').onclick = function () {
+    var on = this.classList.toggle('on');
+    if (Kamera.alir) Kamera.alir.getVideoTracks()[0].applyConstraints({ advanced: [{ torch: on }] }).catch(function () {});
+  };
+  // Aplikasinya ditinggalkan: kamera tidak dibiarkan menyala
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && !Kamera.el.hidden) { Kamera.tutup(); kirim({ els: 'kamera-tutup' }); }
+  });
+  HP['kamera-buka'] = function (d) { if (Kamera.bisa) Kamera.buka(d); };
+  HP['kamera-jawab'] = function (d) { Kamera.jawab(d); };
+  HP['kamera-tutup'] = function () { Kamera.tutup(); };
+
+  /*
+   * Simpanan dikirim ulang saat aplikasi kembali dibuka.
+   *
+   * Di iPhone, aplikasi yang lama ditinggalkan dimuat ulang dari
+   * awal saat dibuka kembali — tanpa sempat meminta simpanannya.
+   * Dikirim dari sini begitu halamannya terlihat lagi, jadi
+   * tokennya tetap sampai.
+   */
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+
+    try { kirim(simpanan()); } catch (err) {}
+  });
+
+  // Pendaftaran service worker — ini yang membuatnya bisa dipasang
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    });
+  }
+})();
+</script>
+
+</body>
+</html>
